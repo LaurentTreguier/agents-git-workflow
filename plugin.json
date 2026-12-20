@@ -1,0 +1,15 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "git-workflow",
+  "version": "0.1.0",
+  "description": "Git workflow automation: git-flow branching model and conventional commit enforcement, with hooks for automated checks.",
+  "license": "MIT",
+  "keywords": ["git", "workflow", "git-flow", "conventional-commits"],
+  "extensions": {
+    "ai.mistral.vibe": {
+      "schemaVersion": 1,
+      "displayName": "Git Workflow",
+      "toolNamespace": "gitWorkflow"
+    }
+  }
+}
