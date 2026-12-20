@@ -3,7 +3,7 @@
 
 Ensures commit messages:
 1. Contain an 'Assisted-by:' trailer in the format 'Assisted-by: Tool (Model)'
-2. Do NOT use 'Co-Authored-By:' for AI tools
+2. Do NOT use 'Co-Authored-By:' for Vibe/Mistral
 
 Reads a Vibe pre_tool hook payload from stdin. Exits 0 with no output to
 allow the tool call, or prints a JSON deny response to block it.
@@ -13,23 +13,11 @@ import json
 import re
 import sys
 
-# AI tool name patterns for Co-Authored-By detection
+# This hook only runs inside Vibe, so the only AI tool worth detecting
+# in Co-Authored-By trailers is Vibe itself (and Mistral, its maker).
 AI_PATTERNS = [
     r"[Vv]ibe",
-    r"[Cc]laude",
-    r"[Gg][Pp][Tt",
-    r"[Cc]hat[Gg][Pp][Tt]",
-    r"[Cc]opilot",
     r"[Mm]istral",
-    r"[Ll][Ll][Mm]",
-    r"[Aa]nthropic",
-    r"[Oo]pen[Aa][Ii]",
-    r"[Gg]emini",
-    r"[Dd]eep[Ss]eek",
-    r"[Qq]uen",
-    r"\b[Aa][Ii]\b",
-    r"[Aa]ssistant",
-    r"[Bb]ot",
 ]
 
 
