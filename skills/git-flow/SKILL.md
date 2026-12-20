@@ -16,16 +16,20 @@ Use `git switch` (and `git switch -c` for new branches) instead of `git checkout
 - `main` (or `master`): production-ready code only. Every commit on `main` is a release, tagged with a version number (`vX.Y.Z`).
 - `develop`: integration branch for the next release. Feature branches branch off and merge back here.
 - `feature/*`: new features for the upcoming release. Branch from `develop`, merge back into `develop`. Never interact with `main`.
-- `release/*`: preparation of a new production release. Branch from `develop`, merge into `main`; the resulting tag is merged into `develop`. Named after the target version (e.g. `release/1.2.0`).
-- `hotfix/*`: urgent fixes for production. Branch from `main`, merge back into both `main` and `develop` (or the current release branch). Named after the fix (e.g. `hotfix/1.2.1`).
+- `release/*`: preparation of a new production release with new features (MINOR or MAJOR bump). Branch from `develop`, merge into `main`; the resulting tag is merged into `develop`. Named after the target version (e.g. `release/1.2.0`).
+- `hotfix/*`: urgent fixes for code already in production (PATCH bump). Branch from `main`, merge back into both `main` and `develop` (or the current release branch). Named after the fix version (e.g. `hotfix/1.2.1`).
 
 ## Versioning
 
-Use semantic versioning:
+Use semantic versioning. The version bump type determines which branch type to use:
 
-- Feature release: bump MINOR (`1.2.0` → `1.3.0`)
-- Hotfix release: bump PATCH (`1.2.0` → `1.2.1`)
-- Breaking changes (rare, coordinated): bump MAJOR
+| Bump | Example | Branch type | Branches from |
+|------|---------|-------------|---------------|
+| MAJOR | `1.2.0` → `2.0.0` | `release/*` | `develop` |
+| MINOR | `1.2.0` → `1.3.0` | `release/*` | `develop` |
+| PATCH | `1.2.0` → `1.2.1` | `hotfix/*` | `main` |
+
+**Critical rule:** PATCH bumps (bug fixes to already-released code) MUST go through a `hotfix/*` branch branched from `main`, never through a `release/*` branch. Release branches are only for MINOR and MAJOR bumps (new features) and branch from `develop`.
 
 ## Workflow Rules
 
@@ -43,7 +47,9 @@ Use semantic versioning:
 4. `git push origin develop`
 5. Delete the feature branch: `git branch -d feature/<name>`
 
-### Cut a release
+### Cut a release (MINOR or MAJOR bump — new features)
+
+Use this for new feature releases. For PATCH bumps (bug fixes), use the hotfix workflow instead.
 
 1. `git switch -c release/<version> develop`
 2. On the release branch, only fix bugs and polish: version numbers, changelog, docs. No new features.
@@ -53,7 +59,9 @@ Use semantic versioning:
 6. Push `main`, `develop`, and the tag: `git push origin main develop --follow-tags`.
 7. Delete the release branch.
 
-### Hotfix a production bug
+### Hotfix a production bug (PATCH bump — bug fix to released code)
+
+Use this for urgent fixes to code already on `main`. Always branches from `main`, never from `develop`.
 
 1. `git switch main && git switch -c hotfix/<new-version>`
 2. Fix the bug and bump the PATCH version.
@@ -68,6 +76,7 @@ Use semantic versioning:
 - Use `--no-ff` merges into `main`, `develop`, and release branches.
 - Never merge `main` into `develop`; hotfixes flow to `develop` via their tag.
 - Do not mix features into a release or hotfix branch.
+- **PATCH bumps use `hotfix/*` (from `main`); MINOR/MAJOR bumps use `release/*` (from `develop`).** Never use a release branch for a patch fix.
 - Before creating any branch, sync: `git pull` on the source branch first.
 - Prefer atomic, conventional commits on supporting branches.
 - Prefer `git switch` / `git switch -c` over `git checkout`.
