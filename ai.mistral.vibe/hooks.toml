@@ -1,0 +1,7 @@
+[[hooks]]
+name = "validate-commit-trailers"
+type = "pre_tool"
+match = "re:bash|process_start"
+strict = true
+command = "python3 ai.mistral.vibe/hooks/validate-commit-message.py"
+description = "Validate git commit trailers: Assisted-by required, no Co-Authored-By for AI tools"
