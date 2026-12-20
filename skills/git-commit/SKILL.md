@@ -74,11 +74,11 @@ Assisted-by: Vibe (Mistral Large 4)
 
 **Wrong examples (do not do these):**
 ```
-Assisted-by: Vibe                          # missing model name
-Assisted-by: vibe (mistral 5 flash)        # wrong case
-Assisted-by: Mistral Vibe                  # missing parentheses and model
-Assisted-by: Vibe (GLM 5.3)               # wrong model name — ask the user if unsure
-Assisted-by: AI                            # too vague
+Assisted-by: Vibe                         # missing model name
+Assisted-by: vibe (mistral 5 flash)       # wrong case
+Assisted-by: Mistral Vibe                 # missing parentheses and model
+Assisted-by: Vibe (unknown)               # placeholder — ask the user instead
+Assisted-by: AI                           # too vague
 ```
 
 **Never use `Co-Authored-By:` for an AI tool.** Reserve it for human co-authors only. When amending someone else's commit, keep their existing trailers and add yours.
