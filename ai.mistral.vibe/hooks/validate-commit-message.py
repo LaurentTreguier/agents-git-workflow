@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Validate git commit message trailers.
+
+Ensures commit messages:
+1. Contain an 'Assisted-by:' trailer in the format 'Assisted-by: Tool (Model)'
+2. Do NOT use 'Co-Authored-By:' for AI tools
+
+Reads a Vibe pre_tool hook payload from stdin. Exits 0 with no output to
+allow the tool call, or prints a JSON deny response to block it.
+"""
+
+import json
+import re
+import sys
+
+# AI tool name patterns for Co-Authored-By detection
+AI_PATTERNS = [
+    r"[Vv]ibe",
+    r"[Cc]laude",
+    r"[Gg][Pp][Tt",
+    r"[Cc]hat[Gg][Pp][Tt]",
+    r"[Cc]opilot",
+    r"[Mm]istral",
+    r"[Ll][Ll][Mm]",
+    r"[Aa]nthropic",
+    r"[Oo]pen[Aa][Ii]",
+    r"[Gg]emini",
+    r"[Dd]eep[Ss]eek",
+    r"[Qq]uen",
+    r"\b[Aa][Ii]\b",
+    r"[Aa]ssistant",
+    r"[Bb]ot",
+]
+
+
+def extract_commit_message(command: str) -> str | None:
+    """Extract the commit message from a git commit/merge command.
+
+    Handles:
+    - git commit -m "message"
+    - git commit -m "title" -m "body"
+    - git commit -m "$(cat <<'EOF' ... EOF)"  (heredoc)
+    - git merge --no-ff branch -m "message"
+    """
+    messages = []
+
+    # Heredoc style: -m "$(cat <<'EOF' ... EOF)"
+    heredoc_pattern = r'-m\s+"\$\(cat\s+<<[\'"]?(\w+)[\'"]?\s*\n(.*?)\n\1\)"'
+    for match in re.finditer(heredoc_pattern, command, re.DOTALL):
+        messages.append(match.group(2))
+
+    # Simple -m "..." or -m '...'
+    simple_pattern = r"-m\s+(?:\"([^\"]*)\"|'([^']*)')"
+    for match in re.finditer(simple_pattern, command):
+        msg = match.group(1) or match.group(2)
+        # Skip command substitutions (already handled by heredoc pattern)
+        if msg.startswith("$("):
+            continue
+        messages.append(msg)
+
+    if messages:
+        return "\n\n".join(messages)
+
+    return None
+
+
+def validate_trailers(message: str) -> tuple[bool, str]:
+    """Validate commit message trailers.
+
+    Returns (is_valid, error_message).
+    """
+    if not message:
+        return True, ""
+
+    # Check for Co-Authored-By with AI tool references
+    co_authored_pattern = r"Co-Authored-By:.*(?:" + "|".join(AI_PATTERNS) + r")"
+    if re.search(co_authored_pattern, message):
+        return False, (
+            "Do not use 'Co-Authored-By' for AI tools. "
+            "Use 'Assisted-by: Tool (Model)' instead."
+        )
+
+    # Check for Assisted-by trailer with correct format: Assisted-by: Tool (Model)
+    assisted_by_pattern = r"Assisted-by:\s+[^\s(]+\s*\([^)]+\)"
+    if not re.search(assisted_by_pattern, message):
+        if re.search(r"Assisted-by:", message):
+            return False, (
+                "Assisted-by trailer format is incorrect. "
+                "Use: Assisted-by: Tool (Model)"
+            )
+        return False, (
+            "Commit message must include an 'Assisted-by:' trailer "
+            "(e.g., 'Assisted-by: Vibe (Mistral 5 Flash)')."
+        )
+
+    return True, ""
+
+
+def main() -> None:
+    try:
+        data = json.load(sys.stdin)
+    except json.JSONDecodeError:
+        sys.exit(0)
+
+    tool_name = data.get("tool_name", "")
+    tool_input = data.get("tool_input", {})
+
+    # Only check bash and process_start
+    if tool_name not in ("file_system.bash", "process.start"):
+        sys.exit(0)
+
+    command = tool_input.get("command", "")
+    if not command:
+        sys.exit(0)
+
+    # Check if this is a git commit or merge command
+    if not re.search(r"\bgit\s+(commit|merge)\b", command):
+        sys.exit(0)
+
+    # Skip dry-run and help
+    if re.search(r"--dry-run|--help|-h\b", command):
+        sys.exit(0)
+
+    message = extract_commit_message(command)
+
+    # If we can't extract a message (e.g., -F file, interactive editor,
+    # --amend without -m), we can't validate — let it through.
+    if message is None:
+        sys.exit(0)
+
+    is_valid, error = validate_trailers(message)
+
+    if not is_valid:
+        response = {"decision": "deny", "reason": error}
+        print(json.dumps(response))
+        sys.exit(0)
+
+    sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()
