@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Validate git commit message trailers.
+"""Validate git commit messages.
 
 Ensures commit messages:
-1. Contain an 'Assisted-by:' trailer in the format 'Assisted-by: Tool (Model)'
-2. Do NOT use 'Co-Authored-By:' for Vibe/Mistral
+1. Have a subject line of 72 characters or fewer
+2. Contain an 'Assisted-by:' trailer in the format 'Assisted-by: Tool (Model)'
+3. Do NOT use 'Co-Authored-By:' for Vibe/Mistral
 
 Reads a Vibe pre_tool hook payload from stdin. Exits 0 with no output to
 allow the tool call, or prints a JSON deny response to block it.
@@ -50,6 +51,24 @@ def extract_commit_message(command: str) -> str | None:
         return "\n\n".join(messages)
 
     return None
+
+
+def validate_subject(message: str) -> tuple[bool, str]:
+    """Validate the subject line (first line) of the commit message.
+
+    Returns (is_valid, error_message).
+    """
+    if not message:
+        return True, ""
+
+    subject = message.split("\n")[0].strip()
+    if len(subject) > 72:
+        return False, (
+            f"Subject line is {len(subject)} characters (max 72). "
+            f"Shorten it: '{subject}'"
+        )
+
+    return True, ""
 
 
 def validate_trailers(message: str) -> tuple[bool, str]:
@@ -116,6 +135,14 @@ def main() -> None:
     if message is None:
         sys.exit(0)
 
+    # Check subject line length first
+    subject_ok, subject_error = validate_subject(message)
+    if not subject_ok:
+        response = {"decision": "deny", "reason": subject_error}
+        print(json.dumps(response))
+        sys.exit(0)
+
+    # Then check trailers
     is_valid, error = validate_trailers(message)
 
     if not is_valid:

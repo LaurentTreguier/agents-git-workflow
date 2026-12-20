@@ -1,25 +1,94 @@
 ---
 name: git-commit
 description: Load this skill whenever creating a git commit or writing a commit
-  message. Enforces conventional commit format, succinct messages, and an
-  "Assisted-by" trailer.
+  message. Enforces conventional commit format, strictly succinct messages,
+  and a correctly formatted "Assisted-by" trailer.
 ---
 # Git Commit
 
-When creating a commit or drafting a commit message, follow these rules:
+When creating a commit or drafting a commit message, follow these rules. They are strict — do not improvise.
 
-1. **Conventional commits.** Use the conventional commit format for the subject line: `type(scope): imperative summary`, e.g. `fix(auth): validate token expiry`. Allowed types include `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `chore`.
-2. **Succinct messages.** Keep the subject line under 72 characters, lowercase, no trailing period. Only add a body when the change needs explanation beyond the subject; keep it brief and factual.
-3. **Always add the trailer.** End every commit message with an `Assisted-by:` trailer naming the AI tool used, e.g.:
-   ```
-   Assisted-by: Vibe (GLM 5.3)
-   ```
-   Never use `Co-Authored-By:` for an AI tool; reserve it for human co-authors. Keep any existing trailers when amending someone else's commit and add yours.
+## 1. Conventional commits
 
-Example:
+Use the conventional commit format for the subject line: `type(scope): imperative summary`.
+
+Allowed types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `chore`.
+
+Examples:
+- `feat(auth): add OAuth2 login flow`
+- `fix(api): handle empty webhook payload`
+- `docs: update installation instructions`
+
+## 2. Succinct messages — strict rules
+
+**Subject line:**
+- **MUST be 72 characters or fewer.** Count the characters before committing. If it's too long, shorten it — do not move content to the body.
+- Lowercase, no trailing period.
+- Use the imperative mood: "add feature" not "added feature" or "adding feature".
+
+**Body:**
+- **Default to NO body.** The subject line alone is sufficient in the vast majority of cases.
+- Only add a body when the change is genuinely non-obvious and cannot be understood from the subject alone (e.g., a tricky workaround, a breaking change).
+- If you add a body, keep it to 1-3 sentences maximum. No bullet points, no essay.
+
+**Bad vs good:**
+
+```
+# BAD — too long (85 chars), verbose
+feat(user-auth): implement the new OAuth2 authentication flow with token refresh
+
+# GOOD — 48 chars, succinct
+feat(auth): add OAuth2 login flow
+```
+
+```
+# BAD — unnecessary body
+fix(api): handle empty webhook payload
+
+This commit adds a check for empty webhook payloads in the API endpoint
+to prevent downstream processing errors when no data is received.
+
+# GOOD — subject says it all, no body needed
+fix(api): handle empty webhook payload
+```
+
+## 3. Assisted-by trailer — strict format
+
+Every commit MUST end with an `Assisted-by:` trailer. The format is exactly:
+
+```
+Assisted-by: ToolName (ModelName)
+```
+
+- `ToolName` — the AI tool, capitalized (e.g., `Vibe`)
+- `ModelName` — the model, in parentheses, exactly as the user/model provider names it (e.g., `Mistral 5 Flash`)
+- Both parts are required. No exceptions.
+
+**If you cannot reliably determine the tool name or model name, ASK THE USER before committing.** Do not guess, do not infer, do not use a placeholder. Ask: "What tool and model should I put in the Assisted-by trailer?"
+
+**Correct examples:**
+```
+Assisted-by: Vibe (Mistral 5 Flash)
+Assisted-by: Vibe (Mistral Large 4)
+```
+
+**Wrong examples (do not do these):**
+```
+Assisted-by: Vibe                          # missing model name
+Assisted-by: vibe (mistral 5 flash)        # wrong case
+Assisted-by: Mistral Vibe                  # missing parentheses and model
+Assisted-by: Vibe (GLM 5.3)               # wrong model name — ask the user if unsure
+Assisted-by: AI                            # too vague
+```
+
+**Never use `Co-Authored-By:` for an AI tool.** Reserve it for human co-authors only. When amending someone else's commit, keep their existing trailers and add yours.
+
+## Complete example
 
 ```
 fix(api): handle empty webhook payload
 
-Assisted-by: Vibe (GLM 5.3)
+Assisted-by: Vibe (Mistral 5 Flash)
 ```
+
+That's it. Subject line, blank line, trailer. No body unless truly necessary.
