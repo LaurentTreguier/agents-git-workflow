@@ -19,6 +19,8 @@ Examples:
 - `fix(api): handle empty webhook payload`
 - `docs: update installation instructions`
 
+**Existing style check:** Before committing, look at recent history (`git log --oneline -5`). If the existing commits do NOT follow conventional commit style, **ask the user** which style to use: "I notice recent commits don't follow conventional commit format. Should I match the existing style or use conventional commits?" Do not assume — ask.
+
 ## 2. Succinct messages — strict rules
 
 **Subject line:**
@@ -30,6 +32,7 @@ Examples:
 - **Default to NO body.** The subject line alone is sufficient in the vast majority of cases.
 - Only add a body when the change is genuinely non-obvious and cannot be understood from the subject alone (e.g., a tricky workaround, a breaking change).
 - If you add a body, keep it to 1-3 sentences maximum. No bullet points, no essay.
+- **Wrap body lines at 72 characters.** This is the standard for git commit messages. Hard-wrap each line — do not let lines run long.
 
 **Bad vs good:**
 
