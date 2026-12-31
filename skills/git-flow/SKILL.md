@@ -33,7 +33,17 @@ Use semantic versioning. The version bump type determines which branch type to u
 
 ## Workflow Rules
 
-### Start a feature
+### Default behavior — stay on the current branch
+
+**Do not create a feature branch unless the user explicitly asks for one.** By default, new work happens on the current branch:
+
+- On `develop`: any work can be committed directly to `develop`.
+- On a `feature/*` branch: new changes can be added as long as they belong to that feature's scope.
+- On `main`: never commit directly. If the user asks for a fix to production code, use the hotfix workflow.
+
+Only create a `feature/*` branch when the user explicitly requests it (e.g., "create a feature branch for X" or "start a feature for Y").
+
+### Start a feature (only when explicitly requested)
 
 1. `git switch develop && git pull`
 2. `git switch -c feature/<name>`
@@ -73,6 +83,7 @@ Use this for urgent fixes to code already on `main`. Always branches from `main`
 ## Ground Rules
 
 - `main` and `develop` are long-lived; every other branch is deleted after merging.
+- **Do not create feature branches unless explicitly requested.** Default to committing on the current branch (`develop` or an existing `feature/*` branch when the changes belong to its scope).
 - Use `--no-ff` merges into `main`, `develop`, and release branches.
 - Never merge `main` into `develop`; hotfixes flow to `develop` via their tag.
 - Do not mix features into a release or hotfix branch.
