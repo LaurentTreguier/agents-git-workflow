@@ -22,8 +22,12 @@ AI_PATTERNS = [
 ]
 
 
-def extract_commit_message(command: str) -> str | None:
-    """Extract the commit message from a git commit/merge command.
+def extract_commit_messages(command: str) -> list[str]:
+    """Extract commit messages from each git commit/merge subcommand.
+
+    Splits chained commands (&&, ||, ;) and extracts -m flags from each
+    git commit or git merge subcommand independently. Returns a list of
+    messages, one per commit/merge subcommand found.
 
     Handles:
     - git commit -m "message"
@@ -31,26 +35,36 @@ def extract_commit_message(command: str) -> str | None:
     - git commit -m "$(cat <<'EOF' ... EOF)"  (heredoc)
     - git merge --no-ff branch -m "message"
     """
-    messages = []
+    all_messages = []
 
-    # Heredoc style: -m "$(cat <<'EOF' ... EOF)"
-    heredoc_pattern = r'-m\s+"\$\(cat\s+<<[\'"]?(\w+)[\'"]?\s*\n(.*?)\n\1\)"'
-    for match in re.finditer(heredoc_pattern, command, re.DOTALL):
-        messages.append(match.group(2))
+    # Split into subcommands by chaining operators
+    subcommands = re.split(r"\s*(?:&&|\|\||;)\s*", command)
 
-    # Simple -m "..." or -m '...'
-    simple_pattern = r"-m\s+(?:\"([^\"]*)\"|'([^']*)')"
-    for match in re.finditer(simple_pattern, command):
-        msg = match.group(1) or match.group(2)
-        # Skip command substitutions (already handled by heredoc pattern)
-        if msg.startswith("$("):
+    for subcmd in subcommands:
+        # Only process subcommands that are git commit or git merge
+        if not re.search(r"\bgit\s+(commit|merge)\b", subcmd):
             continue
-        messages.append(msg)
 
-    if messages:
-        return "\n\n".join(messages)
+        messages = []
 
-    return None
+        # Heredoc style: -m "$(cat <<'EOF' ... EOF)"
+        heredoc_pattern = r'-m\s+"\$\(cat\s+<<[\'"]?(\w+)[\'"]?\s*\n(.*?)\n\1\s*\n?\)"'
+        for match in re.finditer(heredoc_pattern, subcmd, re.DOTALL):
+            messages.append(match.group(2))
+
+        # Simple -m "..." or -m '...'
+        simple_pattern = r"-m\s+(?:\"([^\"]*)\"|'([^']*)')"
+        for match in re.finditer(simple_pattern, subcmd):
+            msg = match.group(1) or match.group(2)
+            # Skip command substitutions (already handled by heredoc pattern)
+            if msg.startswith("$("):
+                continue
+            messages.append(msg)
+
+        if messages:
+            all_messages.append("\n\n".join(messages))
+
+    return all_messages
 
 
 def validate_subject(message: str) -> tuple[bool, str]:
@@ -128,27 +142,28 @@ def main() -> None:
     if re.search(r"--dry-run|--help|-h\b", command):
         sys.exit(0)
 
-    message = extract_commit_message(command)
+    messages = extract_commit_messages(command)
 
-    # If we can't extract a message (e.g., -F file, interactive editor,
+    # If we can't extract any messages (e.g., -F file, interactive editor,
     # --amend without -m), we can't validate — let it through.
-    if message is None:
+    if not messages:
         sys.exit(0)
 
-    # Check subject line length first
-    subject_ok, subject_error = validate_subject(message)
-    if not subject_ok:
-        response = {"decision": "deny", "reason": subject_error}
-        print(json.dumps(response))
-        sys.exit(0)
+    # Validate each commit/merge message independently
+    for message in messages:
+        # Check subject line length first
+        subject_ok, subject_error = validate_subject(message)
+        if not subject_ok:
+            response = {"decision": "deny", "reason": subject_error}
+            print(json.dumps(response))
+            sys.exit(0)
 
-    # Then check trailers
-    is_valid, error = validate_trailers(message)
-
-    if not is_valid:
-        response = {"decision": "deny", "reason": error}
-        print(json.dumps(response))
-        sys.exit(0)
+        # Then check trailers
+        is_valid, error = validate_trailers(message)
+        if not is_valid:
+            response = {"decision": "deny", "reason": error}
+            print(json.dumps(response))
+            sys.exit(0)
 
     sys.exit(0)
 
